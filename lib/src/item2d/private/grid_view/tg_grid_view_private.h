@@ -12,6 +12,7 @@
 #ifndef TG_GRID_VIEW_PRIVATE_H
 #define TG_GRID_VIEW_PRIVATE_H
 
+#include <atomic>
 #include <cstddef>
 #include "../../tg_rectangle.h"
 #include "../../tg_slider.h"
@@ -33,6 +34,7 @@ public:
     void heightCellChanged(float height, TgGridViewCell *cell);
 
     void setSliderVisibilityAndPosition();
+    bool updateCellsPositionsIfChanged();
     void setMouseScrollMove(int64_t x, int64_t y);
     void setMouseScrollMultiplier(uint32_t multiplier);
     uint32_t getMouseScrollMultiplier();
@@ -52,8 +54,11 @@ private:
     uint64_t m_previousVerticalSliderPosition = 0;
     uint64_t m_previousHorizontalSliderPosition = 0;
     uint32_t m_multiplier = 1;
+    std::atomic<bool> m_cellsPositionsChanged{false}; //!< cells positions are updated before next rendering
 
     void setGridCellsPositions();
+    void setCellsPositionsChanged();
+    bool findCell(const TgGridViewCell *cell, size_t &column, size_t &row) const;
     void onVerticalSliderPositionChanged(uint64_t position);
     void onHorizontalSliderPositionChanged(uint64_t position);
     bool isSliderRequired(bool horizontal);

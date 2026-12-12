@@ -417,6 +417,58 @@ void TgGridViewPrivate::setColumCount(size_t column)
     TG_FUNCTION_END();
 }
 
+/*! \brief TgGridViewPrivate::findCell
+ * finds column and row of the cell
+ * \param cell
+ * \param column
+ * \param row
+ * \return true if cell was found
+ */
+bool TgGridViewPrivate::findCell(const TgGridViewCell *cell, size_t &column, size_t &row) const
+{
+    TG_FUNCTION_BEGIN();
+    for (size_t i=0;i<m_listItems.size();i++) {
+        if (m_listItems[i] == cell) {
+            column = i % m_columnCount;
+            row = i / m_columnCount;
+            TG_FUNCTION_END();
+            return true;
+        }
+    }
+    TG_FUNCTION_END();
+    return false;
+}
+
+/*! \brief TgGridViewPrivate::setCellsPositionsChanged
+ * cells positions are set in updateCellsPositionsIfChanged() before next rendering,
+ * so that changing size of many cells sets the positions of all cells only once
+ */
+void TgGridViewPrivate::setCellsPositionsChanged()
+{
+    TG_FUNCTION_BEGIN();
+    m_cellsPositionsChanged = true;
+    TgGlobalWaitRenderer::getInstance()->release();
+    TG_FUNCTION_END();
+}
+
+/*! \brief TgGridViewPrivate::updateCellsPositionsIfChanged
+ * sets cells positions if cell size was changed (setCellsPositionsChanged()),
+ * this is called before rendering
+ * \return true if cells positions were set
+ */
+bool TgGridViewPrivate::updateCellsPositionsIfChanged()
+{
+    TG_FUNCTION_BEGIN();
+    if (!m_cellsPositionsChanged.exchange(false)) {
+        TG_FUNCTION_END();
+        return false;
+    }
+    setGridCellsPositions();
+    m_currentItem->setPositionChanged(true);
+    TG_FUNCTION_END();
+    return true;
+}
+
 /*! \brief TgGridViewPrivate::cellWidthTypeChanged
  * when cell type is changed, this is called
  * \param type new widtht of the cell
@@ -427,31 +479,26 @@ void TgGridViewPrivate::cellWidthTypeChanged(TgGridViewCellSizeType type, TgGrid
     TG_FUNCTION_BEGIN();
     size_t x, y, y2;
     float fRequiredWidth, w;
-    for (y=0;y<m_rowCount;y++) {
-        for (x=0;x<m_columnCount;x++) {
-            if (getCell(x, y) == cell) {
-                fRequiredWidth = cell->m_private->getCellRequiredWidth();
-                if (type == TgGridViewCellSizeType::TgGridViewCellSize_SizeFollowTextSize) {
-                    for (y2=0;y2<m_rowCount;y2++) {
-                        if (y != y2) {
-                            w = getCell(x, y2)->m_private->getCellRequiredWidth();
-                            if (w > fRequiredWidth) {
-                                fRequiredWidth = w;
-                            }
-                        }
-                    }
+    if (!findCell(cell, x, y)) {
+        TG_FUNCTION_END();
+        return;
+    }
+    fRequiredWidth = cell->m_private->getCellRequiredWidth();
+    if (type == TgGridViewCellSizeType::TgGridViewCellSize_SizeFollowTextSize) {
+        for (y2=0;y2<m_rowCount;y2++) {
+            if (y != y2) {
+                w = getCell(x, y2)->m_private->getCellRequiredWidth();
+                if (w > fRequiredWidth) {
+                    fRequiredWidth = w;
                 }
-                for (y2=0;y2<m_rowCount;y2++) {
-                    reinterpret_cast<TgItem2d *>(getCell(x, y2))->m_private->setWidth(fRequiredWidth, false);
-                    getCell(x, y2)->m_private->setWidthType(type, false);
-                }
-                setGridCellsPositions();
-                m_currentItem->setPositionChanged(true);
-                TG_FUNCTION_END();
-                return;
             }
         }
     }
+    for (y2=0;y2<m_rowCount;y2++) {
+        reinterpret_cast<TgItem2d *>(getCell(x, y2))->m_private->setWidth(fRequiredWidth, false);
+        getCell(x, y2)->m_private->setWidthType(type, false);
+    }
+    setCellsPositionsChanged();
     TG_FUNCTION_END();
 }
 
@@ -464,21 +511,16 @@ void TgGridViewPrivate::widthCellChanged(float width, TgGridViewCell *cell)
 {
     TG_FUNCTION_BEGIN();
     size_t x, y, y2;
-    for (y=0;y<m_rowCount;y++) {
-        for (x=0;x<m_columnCount;x++) {
-            if (getCell(x, y) == cell) {
-                for (y2=0;y2<m_rowCount;y2++) {
-                    if (y != y2) {
-                        reinterpret_cast<TgItem2d *>(getCell(x, y2))->m_private->setWidth(width, false);
-                    }
-                }
-                setGridCellsPositions();
-                m_currentItem->setPositionChanged(true);
-                TG_FUNCTION_END();
-                return;
-            }
+    if (!findCell(cell, x, y)) {
+        TG_FUNCTION_END();
+        return;
+    }
+    for (y2=0;y2<m_rowCount;y2++) {
+        if (y != y2) {
+            reinterpret_cast<TgItem2d *>(getCell(x, y2))->m_private->setWidth(width, false);
         }
     }
+    setCellsPositionsChanged();
     TG_FUNCTION_END();
 }
 
@@ -491,21 +533,16 @@ void TgGridViewPrivate::heightCellChanged(float height, TgGridViewCell *cell)
 {
     TG_FUNCTION_BEGIN();
     size_t x, y, x2;
-    for (y=0;y<m_rowCount;y++) {
-        for (x=0;x<m_columnCount;x++) {
-            if (getCell(x, y) == cell) {
-                for (x2=0;x2<m_columnCount;x2++) {
-                    if (x != x2) {
-                        reinterpret_cast<TgItem2d *>(getCell(x2, y))->m_private->setHeight(height, false);
-                    }
-                }
-                setGridCellsPositions();
-                m_currentItem->setPositionChanged(true);
-                TG_FUNCTION_END();
-                return;
-            }
+    if (!findCell(cell, x, y)) {
+        TG_FUNCTION_END();
+        return;
+    }
+    for (x2=0;x2<m_columnCount;x2++) {
+        if (x != x2) {
+            reinterpret_cast<TgItem2d *>(getCell(x2, y))->m_private->setHeight(height, false);
         }
     }
+    setCellsPositionsChanged();
     TG_FUNCTION_END();
 }
 

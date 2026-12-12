@@ -83,6 +83,7 @@ TgGridViewCell *TgGridView::getCell(size_t column, size_t row)
 void TgGridView::checkPositionValues()
 {
     TG_FUNCTION_BEGIN();
+    m_private->updateCellsPositionsIfChanged();
     if (TgItem2d::m_private->getPositionChanged()) {
         m_private->setSliderVisibilityAndPosition();
         TgItem2d::m_private->setPositionChanged(false);
