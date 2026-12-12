@@ -10,6 +10,7 @@
  */
 
 #include "tg_grid_view_private.h"
+#include <cmath>
 #include "../../../global/tg_global_log.h"
 #include "../../tg_grid_view.h"
 #include "../../tg_grid_view_cell.h"
@@ -467,6 +468,91 @@ bool TgGridViewPrivate::updateCellsPositionsIfChanged()
     m_currentItem->setPositionChanged(true);
     TG_FUNCTION_END();
     return true;
+}
+
+/*! \brief TgGridViewPrivate::scrollToCell
+ * cell is scrolled visible before next rendering in applyScrollToCell()
+ * \param column
+ * \param row
+ */
+void TgGridViewPrivate::scrollToCell(size_t column, size_t row)
+{
+    TG_FUNCTION_BEGIN();
+    {
+        std::lock_guard<std::mutex> lock(m_scrollToCellMutex);
+        m_scrollToCellRequired = true;
+        m_scrollToCellColumn = column;
+        m_scrollToCellRow = row;
+    }
+    TgGlobalWaitRenderer::getInstance()->release();
+    TG_FUNCTION_END();
+}
+
+/*! \brief TgGridViewPrivate::applyScrollToCell
+ * scrolls the cell of scrollToCell() visible,
+ * this is called before rendering after cells positions and sliders are set
+ */
+void TgGridViewPrivate::applyScrollToCell()
+{
+    TG_FUNCTION_BEGIN();
+    size_t column, row;
+    {
+        std::lock_guard<std::mutex> lock(m_scrollToCellMutex);
+        if (!m_scrollToCellRequired) {
+            TG_FUNCTION_END();
+            return;
+        }
+        m_scrollToCellRequired = false;
+        column = m_scrollToCellColumn;
+        row = m_scrollToCellRow;
+    }
+    if (column >= m_columnCount || row >= m_rowCount) {
+        TG_WARNING_LOG("Incorrect cell to scroll, Column:", column, "/", m_columnCount, "Row:", row, "/", m_rowCount);
+        TG_FUNCTION_END();
+        return;
+    }
+    TgGridViewCell *cell = getCell(column, row);
+    const float viewWidth = m_currentItem->getWidth() - (m_verticalSlider.getVisible() ? static_cast<float>(DEFAULT_GRID_VIEW_SLIDER) : 0.0f);
+    const float viewHeight = m_currentItem->getHeight() - (m_horizontalSlider.getVisible() ? static_cast<float>(DEFAULT_GRID_VIEW_SLIDER) : 0.0f);
+    scrollSliderToShow(m_horizontalSlider, cell->getX(), cell->getWidth(), viewWidth);
+    scrollSliderToShow(m_verticalSlider, cell->getY(), cell->getHeight(), viewHeight);
+    TG_FUNCTION_END();
+}
+
+/*! \brief TgGridViewPrivate::scrollSliderToShow
+ * sets slider position so that area (cell) is visible, if it is not visible
+ * \param slider horizontal or vertical slider
+ * \param position current position of the area in grid view (x or y, slider position is subtracted)
+ * \param size width or height of the area
+ * \param viewSize visible width or height of grid view
+ */
+void TgGridViewPrivate::scrollSliderToShow(TgSlider &slider, float position, float size, float viewSize)
+{
+    TG_FUNCTION_BEGIN();
+    if (!slider.getVisible()) {
+        TG_FUNCTION_END();
+        return;
+    }
+    const double current = static_cast<double>(slider.getSliderCurrentPosition());
+    // position of the area if slider position would be 0, with borders
+    const double start = static_cast<double>(position) + current - DEFAULT_GRID_CELL_BORDER;
+    const double end = static_cast<double>(position + size) + current + DEFAULT_GRID_CELL_BORDER;
+    double newPosition = current;
+    if (end - newPosition > static_cast<double>(viewSize)) {
+        newPosition = end - static_cast<double>(viewSize);
+    }
+    if (start < newPosition) {
+        newPosition = start;
+    }
+    if (newPosition < 0) {
+        newPosition = 0;
+    }
+    const double maxPosition = static_cast<double>(slider.getSliderMaxPosition());
+    if (newPosition > maxPosition) {
+        newPosition = maxPosition;
+    }
+    slider.setSliderCurrentPosition(static_cast<uint64_t>(std::lround(newPosition)));
+    TG_FUNCTION_END();
 }
 
 /*! \brief TgGridViewPrivate::cellWidthTypeChanged

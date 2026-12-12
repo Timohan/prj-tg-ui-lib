@@ -88,6 +88,7 @@ void TgGridView::checkPositionValues()
         m_private->setSliderVisibilityAndPosition();
         TgItem2d::m_private->setPositionChanged(false);
     }
+    m_private->applyScrollToCell();
     TgItem2d::checkPositionValues();
     TG_FUNCTION_END();
 }
@@ -140,4 +141,21 @@ void TgGridView::setMouseScrollMultiplier(uint32_t multiplier)
 uint32_t TgGridView::getMouseScrollMultiplier()
 {
     return m_private->getMouseScrollMultiplier();
+}
+
+/*!
+ * \brief TgGridView::scrollToCell
+ *
+ * scrolls so that the cell is visible, scrolls only if required.
+ * Scrolling is done before next rendering, after changed cell sizes and positions are set,
+ * so this can be called right after setting texts of cells
+ *
+ * \param column
+ * \param row
+ */
+void TgGridView::scrollToCell(size_t column, size_t row)
+{
+    TG_FUNCTION_BEGIN();
+    m_private->scrollToCell(column, row);
+    TG_FUNCTION_END();
 }

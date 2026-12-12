@@ -36,6 +36,7 @@ public:
     TgGridViewCell *getCell(size_t column, size_t row);
     void setMouseScrollMultiplier(uint32_t multiplier);
     uint32_t getMouseScrollMultiplier();
+    void scrollToCell(size_t column, size_t row);
 
 protected:
     virtual void checkPositionValues() override;

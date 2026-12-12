@@ -14,6 +14,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <mutex>
 #include "../../tg_rectangle.h"
 #include "../../tg_slider.h"
 #include "../../tg_grid_view_cell.h"
@@ -35,6 +36,8 @@ public:
 
     void setSliderVisibilityAndPosition();
     bool updateCellsPositionsIfChanged();
+    void scrollToCell(size_t column, size_t row);
+    void applyScrollToCell();
     void setMouseScrollMove(int64_t x, int64_t y);
     void setMouseScrollMultiplier(uint32_t multiplier);
     uint32_t getMouseScrollMultiplier();
@@ -55,10 +58,15 @@ private:
     uint64_t m_previousHorizontalSliderPosition = 0;
     uint32_t m_multiplier = 1;
     std::atomic<bool> m_cellsPositionsChanged{false}; //!< cells positions are updated before next rendering
+    std::mutex m_scrollToCellMutex;                     //!< protects m_scrollToCell* members
+    bool m_scrollToCellRequired = false;                //!< scrollToCell() is done before next rendering
+    size_t m_scrollToCellColumn = 0;
+    size_t m_scrollToCellRow = 0;
 
     void setGridCellsPositions();
     void setCellsPositionsChanged();
     bool findCell(const TgGridViewCell *cell, size_t &column, size_t &row) const;
+    static void scrollSliderToShow(TgSlider &slider, float position, float size, float viewSize);
     void onVerticalSliderPositionChanged(uint64_t position);
     void onHorizontalSliderPositionChanged(uint64_t position);
     bool isSliderRequired(bool horizontal);
