@@ -148,6 +148,10 @@ void TgGridViewPrivate::setGridCellsPositions()
             tmp->TgItem2d::setY( h - static_cast<float>(  m_verticalSlider.getSliderCurrentPosition() ) );
             w += tmp->getWidth() + DEFAULT_GRID_CELL_BORDER;
         }
+        if (x == 0) {
+            // no columns, so there is no cell to get the height of the row
+            continue;
+        }
         tmp = getCell(x-1, y);
         if (tmp) {
             h += tmp->getHeight() + DEFAULT_GRID_CELL_BORDER;
