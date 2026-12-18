@@ -74,27 +74,32 @@ void TgGlobalDeleter::add(TgItem2d *itemToDelete)
 
 bool TgGlobalDeleter::removeItems()
 {
+    // items are taken from the list while m_mutex is locked, and deleted after m_mutex is unlocked:
+    // deleteMenu() locks the mutex of combo box/menu, and for example TgComboBoxPrivate::removeItemText()
+    // calls addComboBoxMenu() while its own mutex is locked, so deleting while m_mutex is locked
+    // could deadlock (lock order deleter -> combo box here, combo box -> deleter there)
+    std::vector<TgDeleterInfo> listItemsToDelete;
     m_mutex.lock();
-    bool ret = !m_listItemsToDelete.empty();
-    for (size_t i=0;i<m_listItemsToDelete.size();i++) {
-        switch (m_listItemsToDelete[i].m_type) {
+    listItemsToDelete.swap(m_listItemsToDelete);
+    m_mutex.unlock();
+    bool ret = !listItemsToDelete.empty();
+    for (size_t i=0;i<listItemsToDelete.size();i++) {
+        switch (listItemsToDelete[i].m_type) {
             case TgDeleterInfoType::NormalItem:
-                delete m_listItemsToDelete[i].m_itemType.m_normalItem.m_item;
+                delete listItemsToDelete[i].m_itemType.m_normalItem.m_item;
                 break;
             case TgDeleterInfoType::TopMenuItem:
-                m_listItemsToDelete[i].m_itemType.m_topMenuItem.m_topItem->deleteMenu( m_listItemsToDelete[i].m_itemType.m_topMenuItem.m_item );
+                listItemsToDelete[i].m_itemType.m_topMenuItem.m_topItem->deleteMenu( listItemsToDelete[i].m_itemType.m_topMenuItem.m_item );
                 break;
             case TgDeleterInfoType::SubMenuItem:
-                m_listItemsToDelete[i].m_itemType.m_subMenuItem.m_subItem->deleteMenu( m_listItemsToDelete[i].m_itemType.m_subMenuItem.m_item );
+                listItemsToDelete[i].m_itemType.m_subMenuItem.m_subItem->deleteMenu( listItemsToDelete[i].m_itemType.m_subMenuItem.m_item );
                 break;
             case TgDeleterInfoType::ComboBoxMenuItem:
-                m_listItemsToDelete[i].m_itemType.m_comboBoxMenuItem.m_comboBoxItem->deleteMenu( m_listItemsToDelete[i].m_itemType.m_topMenuItem.m_item );
+                listItemsToDelete[i].m_itemType.m_comboBoxMenuItem.m_comboBoxItem->deleteMenu( listItemsToDelete[i].m_itemType.m_comboBoxMenuItem.m_item );
                 break;
             default:
                 break;
         }
     }
-    m_listItemsToDelete.clear();
-    m_mutex.unlock();
     return ret;
 }
